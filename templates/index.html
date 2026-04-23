@@ -1,0 +1,1025 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="description"
+    content="AI-powered deepfake video detection using ResNeXt50 + LSTM. Upload a video and get instant REAL/FAKE classification with confidence score." />
+  <title>DeepFake — AI fake video Detector</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap"
+    rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+  <style>
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0
+    }
+
+    :root {
+      --bg: #070b14;
+      --surface: #0d1526;
+      --glass: rgba(255, 255, 255, 0.04);
+      --border: rgba(255, 255, 255, 0.08);
+      --accent: #6c63ff;
+      --accent2: #a78bfa;
+      --real: #22c55e;
+      --fake: #ef4444;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --radius: 16px;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden
+    }
+
+    /* Background orbs */
+    body::before,
+    body::after {
+      content: '';
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(120px);
+      z-index: 0;
+      pointer-events: none
+    }
+
+    body::before {
+      width: 600px;
+      height: 600px;
+      background: radial-gradient(circle, rgba(108, 99, 255, .18), transparent 70%);
+      top: -100px;
+      left: -100px
+    }
+
+    body::after {
+      width: 500px;
+      height: 500px;
+      background: radial-gradient(circle, rgba(167, 139, 250, .12), transparent 70%);
+      bottom: -80px;
+      right: -80px
+    }
+
+    /* Layout */
+    .container {
+      max-width: 860px;
+      margin: 0 auto;
+      padding: 0 24px;
+      position: relative;
+      z-index: 1
+    }
+
+    /* Nav */
+    nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 24px 0;
+      border-bottom: 1px solid var(--border)
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 1.3rem;
+      font-weight: 700;
+      letter-spacing: -0.5px
+    }
+
+    .logo i {
+      color: var(--accent);
+      font-size: 1.4rem
+    }
+
+    .logo span {
+      background: linear-gradient(135deg, #a78bfa, #6c63ff);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent
+    }
+
+    .badge {
+      background: rgba(108, 99, 255, .15);
+      border: 1px solid rgba(108, 99, 255, .3);
+      color: var(--accent2);
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-size: .72rem;
+      font-weight: 600;
+      letter-spacing: .5px
+    }
+
+    /* Hero */
+    .hero {
+      text-align: center;
+      padding: 64px 0 48px
+    }
+
+    .hero h1 {
+      font-size: clamp(2rem, 5vw, 3.2rem);
+      font-weight: 800;
+      line-height: 1.15;
+      letter-spacing: -1.5px;
+      margin-bottom: 16px
+    }
+
+    .hero h1 span {
+      background: linear-gradient(135deg, #a78bfa 0%, #6c63ff 50%, #38bdf8 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent
+    }
+
+    .hero p {
+      color: var(--muted);
+      font-size: 1.05rem;
+      max-width: 520px;
+      margin: 0 auto 32px;
+      line-height: 1.7
+    }
+
+    .stats {
+      display: flex;
+      gap: 32px;
+      justify-content: center;
+      margin-bottom: 48px;
+      flex-wrap: wrap
+    }
+
+    .stat {
+      text-align: center
+    }
+
+    .stat-val {
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: var(--accent2)
+    }
+
+    .stat-lbl {
+      font-size: .75rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: .5px
+    }
+
+    /* Upload Card */
+    .card {
+      background: var(--glass);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      backdrop-filter: blur(20px);
+      padding: 36px
+    }
+
+    /* Drop zone */
+    .drop-zone {
+      border: 2px dashed var(--border);
+      border-radius: 12px;
+      padding: 48px 24px;
+      text-align: center;
+      cursor: pointer;
+      transition: all .25s;
+      position: relative
+    }
+
+    .drop-zone:hover,
+    .drop-zone.drag-over {
+      border-color: var(--accent);
+      background: rgba(108, 99, 255, .06)
+    }
+
+    .drop-zone input[type=file] {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+      width: 100%;
+      height: 100%
+    }
+
+    .drop-icon {
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      background: rgba(108, 99, 255, .12);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 16px;
+      font-size: 1.6rem;
+      color: var(--accent)
+    }
+
+    .drop-zone h3 {
+      font-size: 1.1rem;
+      font-weight: 600;
+      margin-bottom: 8px
+    }
+
+    .drop-zone p {
+      color: var(--muted);
+      font-size: .88rem
+    }
+
+    .drop-zone p span {
+      color: var(--accent);
+      text-decoration: underline;
+      cursor: pointer
+    }
+
+    /* Video Preview */
+    #preview-wrap {
+      margin-top: 24px;
+      display: none;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      position: relative
+    }
+
+    #preview-wrap video {
+      width: 100%;
+      max-height: 260px;
+      object-fit: contain;
+      background: #000;
+      display: block
+    }
+
+    .preview-label {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      background: rgba(0, 0, 0, .6);
+      backdrop-filter: blur(8px);
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-size: .75rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 6px
+    }
+
+    .preview-label i {
+      color: var(--accent)
+    }
+
+    #file-info {
+      margin-top: 10px;
+      font-size: .82rem;
+      color: var(--muted);
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap
+    }
+
+    .file-chip {
+      background: rgba(255, 255, 255, .05);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 4px 10px;
+      display: flex;
+      align-items: center;
+      gap: 6px
+    }
+
+    .file-chip i {
+      color: var(--accent2)
+    }
+
+    /* Btn */
+    #analyze-btn {
+      margin-top: 24px;
+      width: 100%;
+      padding: 16px;
+      background: linear-gradient(135deg, #6c63ff, #a78bfa);
+      border: none;
+      border-radius: 12px;
+      color: #fff;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      letter-spacing: .3px;
+      transition: all .2s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px
+    }
+
+    #analyze-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 32px rgba(108, 99, 255, .4)
+    }
+
+    #analyze-btn:disabled {
+      opacity: .5;
+      cursor: not-allowed;
+      transform: none
+    }
+
+    /* Spinner Overlay */
+    #spinner-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(7, 11, 20, .85);
+      backdrop-filter: blur(8px);
+      z-index: 100;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 24px
+    }
+
+    #spinner-overlay.show {
+      display: flex
+    }
+
+    .spinner {
+      width: 72px;
+      height: 72px;
+      border: 4px solid rgba(108, 99, 255, .15);
+      border-top: 4px solid var(--accent);
+      border-right: 4px solid var(--accent2);
+      border-radius: 50%;
+      animation: spin 1s linear infinite
+    }
+
+    @keyframes spin {
+      to {
+        transform: rotate(360deg)
+      }
+    }
+
+    .spinner-text {
+      color: var(--text);
+      font-size: 1rem;
+      font-weight: 500;
+      animation: pulse 1.5s ease-in-out infinite
+    }
+
+    .spinner-sub {
+      color: var(--muted);
+      font-size: .85rem
+    }
+
+    @keyframes pulse {
+
+      0%,
+      100% {
+        opacity: 1
+      }
+
+      50% {
+        opacity: .5
+      }
+    }
+
+    /* Results */
+    #result-section {
+      margin-top: 36px;
+      display: none;
+      animation: fadeUp .5s ease
+    }
+
+    @keyframes fadeUp {
+      from {
+        opacity: 0;
+        transform: translateY(24px)
+      }
+
+      to {
+        opacity: 1;
+        transform: translateY(0)
+      }
+    }
+
+    .result-card {
+      border-radius: var(--radius);
+      padding: 32px;
+      border: 1px solid;
+      position: relative;
+      overflow: hidden;
+      transition: all .3s
+    }
+
+    .result-card.real {
+      background: rgba(34, 197, 94, .06);
+      border-color: rgba(34, 197, 94, .3)
+    }
+
+    .result-card.fake {
+      background: rgba(239, 68, 68, .06);
+      border-color: rgba(239, 68, 68, .3)
+    }
+
+    .result-card::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      opacity: .04;
+      pointer-events: none
+    }
+
+    .result-card.real::before {
+      background: radial-gradient(circle at top right, #22c55e, transparent 60%)
+    }
+
+    .result-card.fake::before {
+      background: radial-gradient(circle at top right, #ef4444, transparent 60%)
+    }
+
+    .result-header {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 24px
+    }
+
+    .result-icon {
+      width: 60px;
+      height: 60px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.6rem
+    }
+
+    .result-card.real .result-icon {
+      background: rgba(34, 197, 94, .15);
+      color: var(--real)
+    }
+
+    .result-card.fake .result-icon {
+      background: rgba(239, 68, 68, .15);
+      color: var(--fake)
+    }
+
+    .result-label {
+      font-size: 2rem;
+      font-weight: 800;
+      letter-spacing: -1px
+    }
+
+    .result-card.real .result-label {
+      color: var(--real)
+    }
+
+    .result-card.fake .result-label {
+      color: var(--fake)
+    }
+
+    .result-sub {
+      color: var(--muted);
+      font-size: .9rem;
+      margin-top: 2px
+    }
+
+    /* Confidence bar */
+    .conf-section {
+      margin-bottom: 24px
+    }
+
+    .conf-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px
+    }
+
+    .conf-title {
+      font-size: .85rem;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: .5px
+    }
+
+    .conf-value {
+      font-size: 1.4rem;
+      font-weight: 700
+    }
+
+    .result-card.real .conf-value {
+      color: var(--real)
+    }
+
+    .result-card.fake .conf-value {
+      color: var(--fake)
+    }
+
+    .bar-track {
+      height: 12px;
+      background: rgba(255, 255, 255, .06);
+      border-radius: 6px;
+      overflow: hidden
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 6px;
+      width: 0;
+      transition: width 1.2s cubic-bezier(.4, 0, .2, 1)
+    }
+
+    .result-card.real .bar-fill {
+      background: linear-gradient(90deg, #16a34a, #22c55e)
+    }
+
+    .result-card.fake .bar-fill {
+      background: linear-gradient(90deg, #b91c1c, #ef4444)
+    }
+
+    /* Details badges */
+    .detail-badges {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 24px
+    }
+
+    .detail-badge {
+      background: rgba(255, 255, 255, .05);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 16px;
+      flex: 1;
+      min-width: 120px
+    }
+
+    .detail-badge i {
+      font-size: .9rem;
+      margin-bottom: 6px;
+      display: block
+    }
+
+    .result-card.real .detail-badge i {
+      color: var(--real)
+    }
+
+    .result-card.fake .detail-badge i {
+      color: var(--fake)
+    }
+
+    .detail-badge .val {
+      font-size: 1.1rem;
+      font-weight: 700;
+      display: block
+    }
+
+    .detail-badge .lbl {
+      font-size: .72rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: .4px
+    }
+
+    /* Insight */
+    .insight {
+      background: rgba(255, 255, 255, .03);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px 18px;
+      display: flex;
+      gap: 12px;
+      align-items: flex-start
+    }
+
+    .insight i {
+      color: var(--accent2);
+      margin-top: 2px;
+      flex-shrink: 0
+    }
+
+    .insight p {
+      font-size: .88rem;
+      color: var(--muted);
+      line-height: 1.7
+    }
+
+    /* Analyze another */
+    #reset-btn {
+      margin-top: 20px;
+      width: 100%;
+      padding: 13px;
+      background: transparent;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--muted);
+      font-size: .9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all .2s
+    }
+
+    #reset-btn:hover {
+      border-color: var(--accent);
+      color: var(--accent)
+    }
+
+    /* How it works */
+    .how-section {
+      padding: 64px 0
+    }
+
+    .section-title {
+      text-align: center;
+      font-size: 1.6rem;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+      margin-bottom: 8px
+    }
+
+    .section-sub {
+      text-align: center;
+      color: var(--muted);
+      font-size: .9rem;
+      margin-bottom: 40px
+    }
+
+    .steps {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 20px
+    }
+
+    .step {
+      background: var(--glass);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      text-align: center;
+      transition: transform .2s
+    }
+
+    .step:hover {
+      transform: translateY(-4px)
+    }
+
+    .step-num {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: rgba(108, 99, 255, .15);
+      border: 1px solid rgba(108, 99, 255, .3);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 14px;
+      font-size: .9rem;
+      font-weight: 700;
+      color: var(--accent2)
+    }
+
+    .step h3 {
+      font-size: .95rem;
+      font-weight: 600;
+      margin-bottom: 8px
+    }
+
+    .step p {
+      font-size: .82rem;
+      color: var(--muted);
+      line-height: 1.6
+    }
+
+    /* Footer */
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 28px 0;
+      text-align: center;
+      color: var(--muted);
+      font-size: .82rem
+    }
+
+    footer a {
+      color: var(--accent2);
+      text-decoration: none
+    }
+
+    /* Error toast */
+    #error-toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: #1e0a0a;
+      border: 1px solid rgba(239, 68, 68, .4);
+      color: #fca5a5;
+      padding: 12px 24px;
+      border-radius: 10px;
+      font-size: .88rem;
+      z-index: 200;
+      opacity: 0;
+      transition: all .3s;
+      pointer-events: none;
+      white-space: nowrap
+    }
+
+    #error-toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0)
+    }
+
+    @media(max-width:600px) {
+      nav {
+        flex-direction: column;
+        gap: 12px;
+        text-align: center
+      }
+
+      .hero {
+        padding: 40px 0 32px
+      }
+
+      .card {
+        padding: 24px
+      }
+
+      .detail-badges {
+        gap: 8px
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- Spinner Overlay -->
+  <div id="spinner-overlay">
+    <div class="spinner"></div>
+    <div>
+      <p class="spinner-text"><i class="fas fa-brain"></i> &nbsp;Analyzing video with AI…</p>
+      <p class="spinner-sub" style="text-align:center;margin-top:6px">This may take 30–90 seconds</p>
+    </div>
+  </div>
+
+  <!-- Error Toast -->
+  <div id="error-toast"></div>
+
+  <div class="container">
+    <!-- Nav -->
+    <nav>
+      <div class="logo"><i class="fas fa-shield-halved"></i><span>DeepScan</span></div>
+      <span class="badge">AI POWERED</span>
+    </nav>
+
+    <!-- Hero -->
+    <section class="hero">
+      <h1>Detect Deepfake Videos<br /><span>with AI Precision</span></h1>
+      <p>Upload any video and our ResNeXt50 + LSTM model will analyze it frame-by-frame to determine if it's authentic
+        or synthetically manipulated.</p>
+      <div class="stats">
+        <div class="stat">
+          <div class="stat-val">ResNeXt50</div>
+          <div class="stat-lbl">Model Architecture</div>
+        </div>
+        <div class="stat">
+          <div class="stat-val">LSTM</div>
+          <div class="stat-lbl">Temporal Analysis</div>
+        </div>
+        <div class="stat">
+          <div class="stat-val">20 frames</div>
+          <div class="stat-lbl">Sampled per video</div>
+        </div>
+        <div class="stat">
+          <div class="stat-val">CPU / GPU</div>
+          <div class="stat-lbl">Inference device</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Upload Card -->
+    <div class="card" id="upload-card">
+      <div class="drop-zone" id="drop-zone">
+        <input type="file" id="video-input" accept=".mp4,.avi,.mov,.mkv,.webm" />
+        <div class="drop-icon"><i class="fas fa-cloud-arrow-up"></i></div>
+        <h3>Drop your video here</h3>
+        <p>or <span>browse files</span> &nbsp;·&nbsp; MP4, AVI, MOV, MKV, WEBM</p>
+      </div>
+
+      <!-- Video Preview -->
+      <div id="preview-wrap">
+        <span class="preview-label"><i class="fas fa-play-circle"></i>Preview</span>
+        <video id="video-preview" controls playsinline></video>
+      </div>
+      <div id="file-info"></div>
+
+      <button id="analyze-btn" disabled>
+        <i class="fas fa-magnifying-glass-chart"></i> Analyze Video
+      </button>
+    </div>
+
+    <!-- Result Section -->
+    <div id="result-section">
+      <div class="result-card" id="result-card">
+        <div class="result-header">
+          <div class="result-icon" id="result-icon"></div>
+          <div>
+            <div class="result-label" id="result-label"></div>
+            <div class="result-sub" id="result-sub"></div>
+          </div>
+        </div>
+
+        <div class="conf-section">
+          <div class="conf-header">
+            <span class="conf-title">Model Confidence</span>
+            <span class="conf-value" id="conf-value"></span>
+          </div>
+          <div class="bar-track">
+            <div class="bar-fill" id="bar-fill"></div>
+          </div>
+        </div>
+
+        <div class="detail-badges">
+          <div class="detail-badge">
+            <i class="fas fa-clock"></i>
+            <span class="val" id="detail-time">—</span>
+            <span class="lbl">Time Taken</span>
+          </div>
+          <div class="detail-badge">
+            <i class="fas fa-film"></i>
+            <span class="val" id="detail-frames">—</span>
+            <span class="lbl">Frames Analyzed</span>
+          </div>
+          <div class="detail-badge">
+            <i class="fas fa-microchip"></i>
+            <span class="val">ResNeXt50</span>
+            <span class="lbl">Model Used</span>
+          </div>
+        </div>
+
+        <div class="insight">
+          <i class="fas fa-circle-info"></i>
+          <p id="insight-text"></p>
+        </div>
+      </div>
+      <button id="reset-btn"><i class="fas fa-rotate-left"></i> &nbsp;Analyze Another Video</button>
+    </div>
+
+    <!-- How it works -->
+    <section class="how-section">
+      <h2 class="section-title">How It Works</h2>
+      <p class="section-sub">Three steps from upload to verdict</p>
+      <div class="steps">
+        <div class="step">
+          <div class="step-num">1</div>
+          <h3>Upload Video</h3>
+          <p>Select or drag-and-drop an MP4, AVI, MOV, MKV, or WEBM file for analysis.</p>
+        </div>
+        <div class="step">
+          <div class="step-num">2</div>
+          <h3>Frame Extraction</h3>
+          <p>OpenCV samples 20 evenly-spaced frames and feeds them into the neural network.</p>
+        </div>
+        <div class="step">
+          <div class="step-num">3</div>
+          <h3>AI Classification</h3>
+          <p>ResNeXt50 extracts spatial features; LSTM captures temporal patterns to output REAL or FAKE.</p>
+        </div>
+        <div class="step">
+          <div class="step-num">4</div>
+          <h3>Confidence Score</h3>
+          <p>Softmax probabilities translate model certainty into a human-readable confidence percentage.</p>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <footer>
+    <p>Built with <i class="fas fa-heart" style="color:#ef4444"></i> using Flask · PyTorch · ResNeXt50 + LSTM
+      &nbsp;|&nbsp; <a href="https://github.com" target="_blank">View on GitHub</a></p>
+  </footer>
+
+  <script>
+    const dropZone = document.getElementById('drop-zone');
+    const videoInput = document.getElementById('video-input');
+    const previewWrap = document.getElementById('preview-wrap');
+    const videoPreview = document.getElementById('video-preview');
+    const fileInfo = document.getElementById('file-info');
+    const analyzeBtn = document.getElementById('analyze-btn');
+    const spinner = document.getElementById('spinner-overlay');
+    const resultSec = document.getElementById('result-section');
+    const resultCard = document.getElementById('result-card');
+    const uploadCard = document.getElementById('upload-card');
+    const resetBtn = document.getElementById('reset-btn');
+    const toast = document.getElementById('error-toast');
+
+    let selectedFile = null;
+
+    // ── Drag & drop ──
+    ['dragenter', 'dragover'].forEach(e => dropZone.addEventListener(e, ev => { ev.preventDefault(); dropZone.classList.add('drag-over') }));
+    ['dragleave', 'drop'].forEach(e => dropZone.addEventListener(e, ev => { ev.preventDefault(); dropZone.classList.remove('drag-over') }));
+    dropZone.addEventListener('drop', ev => {
+      const f = ev.dataTransfer.files[0];
+      if (f) setFile(f);
+    });
+    videoInput.addEventListener('change', () => {
+      if (videoInput.files[0]) setFile(videoInput.files[0]);
+    });
+
+    function setFile(file) {
+      const allowed = ['video/mp4', 'video/avi', 'video/quicktime', 'video/x-msvideo', 'video/x-matroska', 'video/webm'];
+      if (!file.type.startsWith('video/') && !file.name.match(/\.(mp4|avi|mov|mkv|webm)$/i)) {
+        showToast('Unsupported file type. Please upload a video.');
+        return;
+      }
+      selectedFile = file;
+      // Preview
+      const url = URL.createObjectURL(file);
+      videoPreview.src = url;
+      previewWrap.style.display = 'block';
+      // File info
+      const sizeMB = (file.size / 1048576).toFixed(2);
+      fileInfo.innerHTML = `
+    <div class="file-chip"><i class="fas fa-file-video"></i>${file.name}</div>
+    <div class="file-chip"><i class="fas fa-weight-hanging"></i>${sizeMB} MB</div>
+  `;
+      analyzeBtn.disabled = false;
+      resultSec.style.display = 'none';
+    }
+
+    // ── Analyze ──
+    analyzeBtn.addEventListener('click', async () => {
+      if (!selectedFile) return;
+      spinner.classList.add('show');
+      analyzeBtn.disabled = true;
+
+      const form = new FormData();
+      form.append('video', selectedFile);
+
+      try {
+        const res = await fetch('/detect', { method: 'POST', body: form });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Server error');
+        showResult(data);
+      } catch (err) {
+        showToast('Error: ' + err.message);
+        analyzeBtn.disabled = false;
+      } finally {
+        spinner.classList.remove('show');
+      }
+    });
+
+    function showResult(data) {
+      const isFake = data.output === 'FAKE';
+      resultCard.className = 'result-card ' + (isFake ? 'fake' : 'real');
+
+      document.getElementById('result-icon').innerHTML = isFake
+        ? '<i class="fas fa-triangle-exclamation"></i>'
+        : '<i class="fas fa-shield-check"></i>';
+      document.getElementById('result-label').textContent = data.output;
+      document.getElementById('result-sub').textContent = isFake
+        ? 'Synthetic manipulation detected'
+        : 'No deepfake manipulation detected';
+      document.getElementById('conf-value').textContent = data.confidence.toFixed(1) + '%';
+      document.getElementById('detail-time').textContent = data.time_taken + 's';
+      document.getElementById('detail-frames').textContent = data.frames_analyzed;
+      document.getElementById('insight-text').textContent = isFake
+        ? `Our model detected inconsistencies in facial movements, temporal artifacts, or unnatural blending patterns across ${data.frames_analyzed} analyzed frames with ${data.confidence.toFixed(1)}% confidence. This video exhibits signs of AI-generated manipulation.`
+        : `Our model found consistent facial dynamics and natural temporal continuity across ${data.frames_analyzed} frames. No significant deepfake artifacts were detected. The video appears to be authentic with ${data.confidence.toFixed(1)}% model confidence.`;
+
+      resultSec.style.display = 'block';
+      uploadCard.style.display = 'none';
+      // Animate bar
+      setTimeout(() => {
+        document.getElementById('bar-fill').style.width = data.confidence + '%';
+      }, 100);
+      resultSec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    // ── Reset ──
+    resetBtn.addEventListener('click', () => {
+      selectedFile = null;
+      videoInput.value = '';
+      videoPreview.src = '';
+      previewWrap.style.display = 'none';
+      fileInfo.innerHTML = '';
+      analyzeBtn.disabled = true;
+      document.getElementById('bar-fill').style.width = '0';
+      resultSec.style.display = 'none';
+      uploadCard.style.display = 'block';
+      uploadCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+
+    // ── Toast ──
+    function showToast(msg) {
+      toast.textContent = msg;
+      toast.classList.add('show');
+      setTimeout(() => toast.classList.remove('show'), 4000);
+    }
+  </script>
+</body>
+
+</html>
