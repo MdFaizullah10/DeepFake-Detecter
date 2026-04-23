@@ -1,4 +1,4 @@
-# 🛡️ DeepScan — AI Deepfake Video Detector
+# 🛡️ DeepFake — AI Deepfake Video Detector
 
 ![Python](https://img.shields.io/badge/Python-3.8+-3776AB?logo=python&logoColor=white)
 ![Flask](https://img.shields.io/badge/Flask-2.x-000000?logo=flask)
